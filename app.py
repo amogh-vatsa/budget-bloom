@@ -177,6 +177,34 @@ def add_goal():
     return redirect(url_for("dashboard",month=request.form.get("month",date.today().strftime("%Y-%m"))))
 
 
+@app.post("/goals/<int:goal_id>/edit")
+def edit_goal(goal_id: int):
+    month = request.form.get("month", date.today().strftime("%Y-%m"))
+    try:
+        name = request.form.get("name", "").strip()
+        target = float(request.form.get("target", "0"))
+        saved = float(request.form.get("saved", "0"))
+        if not name or target <= 0 or saved < 0:
+            raise ValueError("Enter a name, a positive target, and a nonnegative saved amount.")
+        with db() as con:
+            result = con.execute("UPDATE savings_goals SET name=?, target=?, saved=? WHERE id=?", (name[:60], target, saved, goal_id))
+            if result.rowcount == 0:
+                raise ValueError("That savings goal could not be found.")
+        flash("Savings goal updated.", "success")
+    except (ValueError, TypeError) as exc:
+        flash(str(exc) or "Enter valid goal details.", "error")
+    return redirect(url_for("dashboard", month=month))
+
+
+@app.post("/goals/<int:goal_id>/delete")
+def delete_goal(goal_id: int):
+    month = request.form.get("month", date.today().strftime("%Y-%m"))
+    with db() as con:
+        result = con.execute("DELETE FROM savings_goals WHERE id=?", (goal_id,))
+    flash("Savings goal removed." if result.rowcount else "That savings goal could not be found.", "success" if result.rowcount else "error")
+    return redirect(url_for("dashboard", month=month))
+
+
 @app.post("/transactions")
 def add_transaction():
     kind = request.form.get("kind", "expense")
